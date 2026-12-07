@@ -309,14 +309,19 @@ function buildLiveAppleTokenCatalog(models: AppleTokenCatalogModel[]): {
   imageCount: number;
   videoCount: number;
 } {
+  const isNSFW = (model: AppleTokenCatalogModel) => /nsfw|免審|免审/i.test(model.ref + " " + model.label);
   const imageModels = models.filter((model) => model.modality === "image");
   const videoModels = models.filter((model) => model.modality === "video");
-  const imageEntries = imageModels.map((model) =>
-    appleTokenImageEntries(liveImageDefinition(model))
-  );
-  const videoEntries = videoModels.map((model) =>
-    appleTokenVideoEntries(liveVideoDefinition(model))
-  );
+  const imageEntries = imageModels.map((model) => {
+    const entry = appleTokenImageEntries(liveImageDefinition(model));
+    entry.family.isNSFW = isNSFW(model);
+    return entry;
+  });
+  const videoEntries = videoModels.map((model) => {
+    const entry = appleTokenVideoEntries(liveVideoDefinition(model));
+    entry.family.isNSFW = isNSFW(model);
+    return entry;
+  });
   return {
     specs: [
       ...imageEntries.flatMap((entry) => entry.specs),
@@ -354,6 +359,7 @@ rememberModels(bundledCatalog.families, 0);
 
 const modelNames = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 export function newestModelFirst(a: ModelFamily, b: ModelFamily): number {
+  if (Boolean(a.isNSFW) !== Boolean(b.isNSFW)) return a.isNSFW ? 1 : -1;
   const age = (discovery[b.id] ?? 0) - (discovery[a.id] ?? 0);
   if (age) return age;
   const label = (model: ModelFamily) => model.displayName.replace(/^AppleToken · /i, "").split(" · ")[0].replace(/^(?:nsfw[- ]+)?(?:(?:dola|bytedance)[- ]+)?/i, "");

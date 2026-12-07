@@ -48,7 +48,7 @@ struct ControlPanelView: View {
                 .foregroundStyle(theme.ink)
             let rows = ModelStore.shared.choices(for: draft.mode).map { choice in
                 let unavailable = choice.id.hasPrefix("appletoken-") && ModelStore.shared.appleToken.accountIDs?.contains(choice.id) == false
-                return ModelMenuRow(id: choice.id, title: choice.displayName, model: choice.displayName, enabled: !unavailable)
+                return ModelMenuRow(id: choice.id, title: choice.displayName, model: choice.displayName, section: choice.isNSFW ? "NSFW" : nil, enabled: !unavailable)
             }
             ModelLogoMenu(rows: rows, selection: draft.modelID, placeholder: tr("Choose model", "選擇模型"),
                           select: draft.selectModel)

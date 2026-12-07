@@ -58,6 +58,7 @@ export interface ModelSpec {
 }
 
 export interface ModelFamily {
+  isNSFW?: boolean;
   id: string;
   displayName: string;
   kind: MediaKind;

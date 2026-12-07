@@ -202,7 +202,8 @@ function ModelPicker({ catalogRevision }: { catalogRevision: number }) {
             />
           </div>
           <div className="model-picker-options">
-            {renderGroup("APPLETOKEN", filtered)}
+            {renderGroup("APPLETOKEN", filtered.filter(model => !model.isNSFW))}
+            {renderGroup("NSFW", filtered.filter(model => model.isNSFW))}
             {filtered.length === 0 && (
               <div className="model-picker-empty">{tr("No matching models", "找不到符合的模型")}</div>
             )}

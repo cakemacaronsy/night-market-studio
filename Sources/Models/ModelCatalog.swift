@@ -55,6 +55,7 @@ nonisolated struct ModelSpec: Identifiable, Sendable {
     var fixedPayload: [String: JSONValue] = [:]
     let parameters: [ParameterSpec]
     let pricing: PricingRule
+    var isNSFW = false
 }
 
 nonisolated enum ModelCatalog {

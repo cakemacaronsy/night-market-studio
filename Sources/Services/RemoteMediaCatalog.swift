@@ -266,6 +266,6 @@ final class RemoteMediaCatalog {
                          kind: kind, endpoint: id, queued: kind == .video,
                          refImages: support, refPayloadKey: refs > 0 ? "image_urls" : (frames > 0 ? "image_url" : nil),
                          endImagePayloadKey: frames > 1 ? "end_image_url" : nil, fixedPayload: fixedPayload,
-                         parameters: params, pricing: .flat(0))
+                         parameters: params, pricing: .flat(0), isNSFW: ref.contains("nsfw") || title.lowercased().contains("nsfw") || title.contains("免審") || title.contains("免审"))
     }
 }

@@ -76,6 +76,7 @@ nonisolated struct CustomModel: Identifiable, Codable, Hashable, Sendable {
 nonisolated struct ModelChoice: Identifiable, Sendable {
     let id: String
     let displayName: String
+    var isNSFW = false
 }
 
 /// Merges the static catalog with the user's custom models and persists the
@@ -123,6 +124,7 @@ final class ModelStore {
             return model[range].split(separator: ".").compactMap { Int($0) }
         }
         return rows.sorted { lhs, rhs in
+            if lhs.0.isNSFW != rhs.0.isNSFW { return !lhs.0.isNSFW }
             if lhs.1 != rhs.1 { return lhs.1 > rhs.1 }
             let family = brand(lhs.0.displayName), other = brand(rhs.0.displayName)
             if family != other { return family < other }
@@ -136,7 +138,7 @@ final class ModelStore {
 
     func choices(for kind: MediaKind) -> [ModelChoice] {
         ordered(appleToken.specs.filter { $0.kind == kind }.map {
-            (ModelChoice(id: $0.id, displayName: $0.displayName), appleToken.discovered[$0.id] ?? 0)
+            (ModelChoice(id: $0.id, displayName: $0.displayName, isNSFW: $0.isNSFW), appleToken.discovered[$0.id] ?? 0)
         })
     }
 
