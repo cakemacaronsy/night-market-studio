@@ -103,12 +103,26 @@ final class RemoteMediaCatalog {
     private(set) var specs: [ModelSpec]
     private(set) var accountIDs: Set<String>?
 
+    // The provider supplies no release dates. Keep the first discovery across refreshes.
+    private let historyKey = "appleTokenModelDiscovery.v1"
+    private(set) var discovered = UserDefaults.standard.dictionary(forKey: "appleTokenModelDiscovery.v1") as? [String: Double] ?? [:]
+
+    private func remember(_ models: [ModelSpec], at time: Double) {
+        var additions = discovered
+        for model in models where additions[model.id] == nil { additions[model.id] = time }
+        if additions != discovered {
+            discovered = additions
+            UserDefaults.standard.set(additions, forKey: historyKey)
+        }
+    }
+
     init() {
         let url = Bundle.main.url(forResource: "AppleTokenModels", withExtension: "json")
         let rows = url.flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode([[String: JSONValue]].self, from: $0) } ?? []
         bundled = rows.filter(Self.supported).compactMap(Self.spec)
         specs = bundled
+        remember(bundled, at: 0)
     }
 
     func defaultID(for kind: MediaKind) -> String {
@@ -129,6 +143,7 @@ final class RemoteMediaCatalog {
             guard case .array(let rows) = data["data"] else { throw MediaAPIError.message("Unreadable AppleToken catalog") }
             guard current == revision else { return }
             let live = rows.map(\.objectValue).filter(Self.supported).compactMap(Self.spec)
+            remember(live, at: Date().timeIntervalSince1970)
             let ids = Set(live.map(\.id))
             accountIDs = ids
             specs = live

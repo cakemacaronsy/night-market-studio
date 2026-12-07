@@ -110,8 +110,34 @@ final class ModelStore {
 
     /// Picker entries: ONE per model family (variant endpoints resolve from
     /// the provided reference images), plus the user's custom models.
+    private func ordered(_ rows: [(ModelChoice, Double)]) -> [ModelChoice] {
+        func brand(_ name: String) -> String {
+            let label = name.lowercased().replacingOccurrences(of: "appletoken · ", with: "")
+                .replacingOccurrences(of: #"^(?:nsfw[- ]+)?(?:(?:dola|bytedance)[- ]+)?"#, with: "", options: .regularExpression)
+            return String(label.prefix { $0.isLetter })
+        }
+        func version(_ name: String) -> [Int] {
+            let label = name.replacingOccurrences(of: "AppleToken · ", with: "")
+            let model = label.components(separatedBy: " · ")[0]
+            guard let range = model.range(of: #"[0-9]+(?:\.[0-9]+)*"#, options: .regularExpression) else { return [] }
+            return model[range].split(separator: ".").compactMap { Int($0) }
+        }
+        return rows.sorted { lhs, rhs in
+            if lhs.1 != rhs.1 { return lhs.1 > rhs.1 }
+            let family = brand(lhs.0.displayName), other = brand(rhs.0.displayName)
+            if family != other { return family < other }
+            let left = version(lhs.0.displayName), right = version(rhs.0.displayName)
+            if left != right { return right.lexicographicallyPrecedes(left) }
+            let comparison = lhs.0.displayName.localizedStandardCompare(rhs.0.displayName)
+            if comparison != .orderedSame { return comparison == .orderedDescending }
+            return lhs.0.id < rhs.0.id
+        }.map { $0.0 }
+    }
+
     func choices(for kind: MediaKind) -> [ModelChoice] {
-        appleToken.specs.filter { $0.kind == kind }.map { ModelChoice(id: $0.id, displayName: $0.displayName) }
+        ordered(appleToken.specs.filter { $0.kind == kind }.map {
+            (ModelChoice(id: $0.id, displayName: $0.displayName), appleToken.discovered[$0.id] ?? 0)
+        })
     }
 
     func spec(for id: String) -> ModelSpec? {

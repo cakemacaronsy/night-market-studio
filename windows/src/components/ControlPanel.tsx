@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MediaKind, ParameterSpec, boolValue, intValue, stringValue } from "../lib/types";
 import { openExternalURL } from "../lib/platform";
-import { availableForKey, families } from "../lib/catalog";
+import { availableForKey, families, newestModelFirst } from "../lib/catalog";
 import {
   draftEstimatedCost,
   draftSpec,
@@ -105,7 +105,7 @@ function ModelPicker({ catalogRevision }: { catalogRevision: number }) {
   const [search, setSearch] = useState("");
   const pickerRef = useRef<HTMLDivElement>(null);
   const options = useMemo(
-    () => families.filter((family) => family.kind === draft.mode),
+    () => families.filter((family) => family.kind === draft.mode).sort(newestModelFirst),
     [draft.mode, catalogRevision]
   );
   const selected = options.find((family) => family.id === draft.modelID) ?? options[0];

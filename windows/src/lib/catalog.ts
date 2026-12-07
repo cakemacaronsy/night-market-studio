@@ -335,6 +335,41 @@ function buildLiveAppleTokenCatalog(models: AppleTokenCatalogModel[]): {
 
 const bundledModels = parseModels(snapshot as unknown as JSONValue[]);
 const bundledCatalog = buildLiveAppleTokenCatalog(bundledModels);
+const discoveryKey = "appleTokenModelDiscovery.v1";
+let discovery: Record<string, number> = {};
+try { discovery = JSON.parse(localStorage.getItem(discoveryKey) ?? "{}") ?? {}; } catch { /* storage unavailable */ }
+
+function rememberModels(models: ModelFamily[], time: number) {
+  let changed = false;
+  for (const model of models) {
+    if (Number.isFinite(discovery[model.id])) continue;
+    discovery[model.id] = time;
+    changed = true;
+  }
+  if (changed) {
+    try { localStorage.setItem(discoveryKey, JSON.stringify(discovery)); } catch { /* keep session order */ }
+  }
+}
+rememberModels(bundledCatalog.families, 0);
+
+const modelNames = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+export function newestModelFirst(a: ModelFamily, b: ModelFamily): number {
+  const age = (discovery[b.id] ?? 0) - (discovery[a.id] ?? 0);
+  if (age) return age;
+  const label = (model: ModelFamily) => model.displayName.replace(/^AppleToken · /i, "").split(" · ")[0].replace(/^(?:nsfw[- ]+)?(?:(?:dola|bytedance)[- ]+)?/i, "");
+  const left = label(a), right = label(b);
+  const brand = (name: string) => name.match(/^\p{L}+/u)?.[0] ?? "";
+  const familyOrder = modelNames.compare(brand(left), brand(right));
+  if (familyOrder) return familyOrder;
+  const version = (name: string) => name.match(/\d+(?:\.\d+)*/)?.[0].split(".").map(Number) ?? [];
+  const x = version(left), y = version(right);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (y[i] ?? -1) - (x[i] ?? -1);
+    if (diff) return diff;
+  }
+  return modelNames.compare(b.displayName, a.displayName) || a.id.localeCompare(b.id);
+}
+
 let accountFamilies: Set<string> | null = null;
 
 export function availableForKey(id: string): boolean {
@@ -812,6 +847,7 @@ export function replaceAppleTokenCatalog(models: AppleTokenCatalogModel[] | null
   videoCount: number;
 } {
   const active = buildLiveAppleTokenCatalog(models ?? bundledModels);
+  if (models !== null) rememberModels(active.families, Date.now());
   accountFamilies = models === null ? null : new Set(active.families.map(f => f.id));
   const live = active;
   allSpecs.splice(0, appleTokenSpecCount, ...live.specs);
