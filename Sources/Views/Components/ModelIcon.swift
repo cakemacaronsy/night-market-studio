@@ -8,6 +8,18 @@ enum ModelIcon {
         return (try? JSONDecoder().decode([String].self, from: data)) ?? []
     }()
 
+    static func pickerFamily(for label: String) -> String? {
+        let model = label.replacingOccurrences(of: "AppleToken · ", with: "")
+            .components(separatedBy: " · ")[0]
+        let name = model.lowercased().filter { $0.isLetter || $0.isNumber }
+        let normalized = name.hasPrefix("nsfw") ? String(name.dropFirst(4)) : name
+        if normalized.hasPrefix("blueberry") || normalized.hasPrefix("happyhorse") { return "HappyHorse" }
+        if normalized.hasPrefix("berry") || (normalized.hasPrefix("wan") && !normalized.hasPrefix("wand")) {
+            return "Wan"
+        }
+        return nil
+    }
+
     static func nativeImage(for label: String) -> NSImage? {
         let name = label.lowercased().filter { $0.isLetter || $0.isNumber }
         let family = families.first(where: name.contains) ?? "other"
@@ -25,6 +37,7 @@ struct ModelMenuRow {
     let title: String
     let model: String
     var section: String? = nil
+    var nsfwFamily: String? = nil
     var enabled = true
 }
 
@@ -35,6 +48,7 @@ struct ModelLogoMenu: View {
     let select: (String) -> Void
     @State private var open = false
     @State private var section: String?
+    @State private var nsfwFamily: String?
 
     private func logo(_ name: String) -> some View {
         Image(nsImage: ModelIcon.nativeImage(for: name) ?? NSImage())
@@ -46,6 +60,7 @@ struct ModelLogoMenu: View {
         let current = rows.first { $0.id == selection }
         Button {
             section = nil
+            nsfwFamily = nil
             open.toggle()
         } label: {
             HStack {
@@ -60,8 +75,11 @@ struct ModelLogoMenu: View {
         .popover(isPresented: $open, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 if let section {
-                    Button { self.section = nil } label: {
-                        Label(section, systemImage: "chevron.left")
+                    Button {
+                        if nsfwFamily != nil { nsfwFamily = nil }
+                        else { self.section = nil }
+                    } label: {
+                        Label(nsfwFamily ?? section, systemImage: "chevron.left")
                     }
                     .padding(6)
                     Divider()
@@ -69,15 +87,16 @@ struct ModelLogoMenu: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(visibleRows, id: \.id) { row in
-                            let group = section == nil ? row.section : nil
+                            let group = section == nil ? row.section : section == "NSFW" && nsfwFamily == nil ? row.nsfwFamily : nil
                             Button {
-                                if let group { section = group }
+                                if let group, section == "NSFW" { nsfwFamily = group }
+                                else if let group { section = group }
                                 else { open = false; select(row.id) }
                             } label: {
                                 HStack(spacing: 9) {
                                     if group == "NSFW" {
                                         Image(systemName: "eye.slash").frame(width: 20)
-                                    } else { logo(row.model) }
+                                    } else { logo(group == "Wan" || group == "HappyHorse" ? group ?? row.model : row.model) }
                                     Text(group ?? row.title).lineLimit(2)
                                     Spacer()
                                     if group != nil { Image(systemName: "chevron.right") }
@@ -98,10 +117,12 @@ struct ModelLogoMenu: View {
     }
 
     private var visibleRows: [ModelMenuRow] {
-        if let section { return rows.filter { $0.section == section } }
+        let candidates = section.map { section in rows.filter { $0.section == section } } ?? rows
+        if let nsfwFamily { return candidates.filter { $0.nsfwFamily == nsfwFamily } }
+        if let section, section != "NSFW" { return candidates }
         var seen = Set<String>()
-        return rows.filter { row in
-            guard let group = row.section else { return true }
+        return candidates.filter { row in
+            guard let group = section == "NSFW" ? row.nsfwFamily : row.section else { return true }
             return seen.insert(group).inserted
         }
     }

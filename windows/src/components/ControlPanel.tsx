@@ -141,6 +141,23 @@ function ModelPicker({ catalogRevision }: { catalogRevision: number }) {
     setSearch("");
   };
 
+  const sections = (isNSFW: boolean) => {
+    const groups = new Map<string, typeof options>();
+    for (const model of filtered) {
+      if (Boolean(model.isNSFW) !== isNSFW) continue;
+      const name = model.displayName.replace(/^AppleToken · /i, "").split(" · ")[0]
+        .toLowerCase().replace(/[^a-z0-9]/g, "").replace(/^nsfw/, "");
+      let family = "";
+      if (/^(blueberry|happyhorse)/.test(name)) family = "HappyHorse";
+      else if (/^(berry|wan(?!d))/.test(name)) family = "Wan";
+      const label = [isNSFW ? "NSFW" : "", family].filter(Boolean).join(" · ") || "APPLETOKEN";
+      const group = groups.get(label);
+      if (group) group.push(model);
+      else groups.set(label, [model]);
+    }
+    return [...groups];
+  };
+
   const renderGroup = (label: string, group: typeof options) => {
     if (group.length === 0) return null;
     return (
@@ -202,8 +219,7 @@ function ModelPicker({ catalogRevision }: { catalogRevision: number }) {
             />
           </div>
           <div className="model-picker-options">
-            {renderGroup("APPLETOKEN", filtered.filter(model => !model.isNSFW))}
-            {renderGroup("NSFW", filtered.filter(model => model.isNSFW))}
+            {[...sections(false), ...sections(true)].map(([label, group]) => renderGroup(label, group))}
             {filtered.length === 0 && (
               <div className="model-picker-empty">{tr("No matching models", "找不到符合的模型")}</div>
             )}
