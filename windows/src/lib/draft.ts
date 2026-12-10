@@ -30,7 +30,21 @@ export type AppleTokenAssetState =
   | { state: "active"; id: string; reference: string }
   | { state: "failed"; message: string };
 
+export type SwapImageSlot = "target" | "source";
+
+export function portraitSwapKind(endpoint: string): "face" | "head" | null {
+  if (endpoint === "appletoken:image:mdl_ybzhs8drt6") return "face";
+  if (endpoint === "appletoken:image:mdl_edec8tnk2e") return "head";
+  return null;
+}
+
+export function swapImage(refs: RefImage[], slot: SwapImageSlot): RefImage | undefined {
+  const positional = refs[slot === "target" ? 0 : 1];
+  return refs.find(ref => ref.swapSlot === slot) ?? (positional?.swapSlot ? undefined : positional);
+}
+
 export interface RefImage {
+  swapSlot?: SwapImageSlot;
   id: string;
   encoded: EncodedImage;
   previewURL: string; // object URL for display
@@ -78,6 +92,7 @@ interface DraftState {
   setValue: (key: string, value: JSONValue) => void;
   selectMode: (mode: MediaKind) => void;
   selectModel: (id: string) => void;
+  setSwapImage: (slot: SwapImageSlot, file: Blob | null) => Promise<boolean>;
   addRefImages: (files: Blob[]) => Promise<void>;
   removeRefImage: (id: string) => void;
   setAppleTokenAssetState: (id: string, asset: AppleTokenAssetState) => void;
@@ -198,10 +213,34 @@ export const useDraft = create<DraftState>((set, get) => ({
     set({ paramValues: migrated });
   },
 
+  setSwapImage: async (slot, file) => {
+    const modelID = get().modelID;
+    if (!portraitSwapKind(draftSpec(get()).endpoint)) return false;
+    const encoded = file ? await encodeForUpload(file).catch(() => undefined) : undefined;
+    if (get().modelID !== modelID || (file && !encoded)) return false;
+    const state = get();
+    const target = swapImage(state.refImages, "target");
+    const source = swapImage(state.refImages, "source");
+    const replacement = encoded ? makeRefImage(encoded) : undefined;
+    releaseRef((slot === "target" ? target : source) ?? null);
+    const nextTarget = slot === "target" ? replacement : target;
+    const nextSource = slot === "source" ? replacement : source;
+    const refImages: RefImage[] = [];
+    if (nextTarget) refImages.push({ ...nextTarget, swapSlot: "target" });
+    if (nextSource) refImages.push({ ...nextSource, swapSlot: "source" });
+    set({ refImages, referenceMode: "local", referencePurpose: "start", appleTokenAssets: [], endImage: null });
+    return true;
+  },
+
   addRefImages: async (files) => {
     set({ referenceMode: "local" });
     for (const file of files) {
       const state = get();
+      if (portraitSwapKind(draftSpec(state).endpoint)) {
+        if (!swapImage(state.refImages, "target")) await state.setSwapImage("target", file);
+        else if (!swapImage(state.refImages, "source")) await state.setSwapImage("source", file);
+        continue;
+      }
       if (state.refImages.length >= maxRefImages(state)) break;
       try {
         const encoded = await encodeForUpload(file);

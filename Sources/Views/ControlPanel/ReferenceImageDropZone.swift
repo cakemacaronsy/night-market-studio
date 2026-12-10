@@ -192,3 +192,78 @@ private extension View {
         )
     }
 }
+
+// Usage: display independent upload slots for the input image and replacement portrait.
+struct PortraitSwapInputs: View {
+    let draft: GenerationDraft
+    @State private var activeSlot: SwapImageSlot?
+    @State private var importOpen = false
+    @State private var showError = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(draft.swapsHead ? tr("Head Swap", "換頭") : tr("Face Swap", "換臉"))
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+            HStack(alignment: .top, spacing: 10) {
+                uploadSlot(.target, title: tr("Target image", "目標圖片"),
+                           subtitle: tr("The photo to edit", "要修改的照片"))
+                uploadSlot(.source, title: draft.swapsHead ? tr("Source head", "來源頭像") : tr("Source face", "來源臉孔"),
+                           subtitle: draft.swapsHead ? tr("The head to insert", "要換上的頭部") : tr("The face to insert", "要換上的臉"))
+            }
+            if showError {
+                Text(tr("This image couldn’t be opened. Choose a different image.", "無法開啟這張圖片，請選擇其他圖片。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .card()
+        .fileImporter(isPresented: $importOpen, allowedContentTypes: [.image]) { result in
+            guard let slot = activeSlot else { return }
+            defer { activeSlot = nil }
+            switch result {
+            case .success(let url): showError = !draft.setSwapImage(slot, url: url)
+            case .failure: showError = true
+            }
+        }
+    }
+
+    private func uploadSlot(_ slot: SwapImageSlot, title: String, subtitle: String) -> some View {
+        let image = draft.swapImage(in: slot)
+        return VStack(alignment: .leading, spacing: 5) {
+            Text(title).font(.callout.weight(.semibold))
+            Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            Button {
+                activeSlot = slot
+                importOpen = true
+            } label: {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(.quaternary)
+                    .overlay {
+                        if let image {
+                            Image(nsImage: image.preview).resizable().scaledToFit()
+                        } else {
+                            Label(tr("Add image", "加入圖片"), systemImage: "photo.badge.plus")
+                                .font(.caption.weight(.semibold))
+                        }
+                    }
+                    .frame(height: 96)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel((image == nil ? tr("Add", "加入") : tr("Replace", "更換")) + " " + title)
+            .dropDestination(for: URL.self) { urls, _ in
+                guard urls.count == 1, let url = urls.first else { return false }
+                let saved = draft.setSwapImage(slot, url: url)
+                showError = !saved
+                return saved
+            }
+            if image != nil {
+                Button(tr("Remove", "移除")) { draft.setSwapImage(slot, url: nil) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(tr("Remove", "移除") + " " + title)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

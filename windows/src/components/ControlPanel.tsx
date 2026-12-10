@@ -11,6 +11,9 @@ import {
   draftSpec,
   hasAnnotatedRefs,
   maxRefImages,
+  portraitSwapKind,
+  swapImage,
+  type SwapImageSlot,
   useDraft,
 } from "../lib/draft";
 import { improvePrompt, startGeneration, useGeneration } from "../lib/generation";
@@ -79,9 +82,14 @@ export default function ControlPanel({
           </button>
         </div>
 
-        {maxRefImages(draft) > 0 && <RefDropZone />}
-
-        <PromptEditor />
+        {portraitSwapKind(spec.endpoint) ? (
+          <PortraitSwapInputs key={spec.endpoint} head={portraitSwapKind(spec.endpoint) === "head"} />
+        ) : (
+          <>
+            {maxRefImages(draft) > 0 && <RefDropZone />}
+            <PromptEditor />
+          </>
+        )}
 
         <div className="card">
           <div className="section-label">{tr("Settings", "設定")}</div>
@@ -98,6 +106,61 @@ export default function ControlPanel({
 }
 
 // MARK: - High-contrast model picker
+
+function PortraitSwapInputs({ head }: { head: boolean }) {
+  const draft = useDraft();
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const chosenSlot = useRef<SwapImageSlot>("target");
+
+  async function add(slot: SwapImageSlot, file: File) {
+    if (loading) return;
+    setLoading(true);
+    setError(!(await draft.setSwapImage(slot, file)));
+    setLoading(false);
+  }
+
+  return (
+    <div className="card">
+      <div className="section-label">{head ? tr("Head Swap", "換頭") : tr("Face Swap", "換臉")}</div>
+      <input type="file" accept="image/*" hidden ref={input} onChange={event => {
+        const file = event.currentTarget.files?.[0];
+        event.currentTarget.value = "";
+        if (file) void add(chosenSlot.current, file);
+      }} />
+      <div className="swap-slots">
+        {(["target", "source"] as const).map(slot => {
+          const image = swapImage(draft.refImages, slot);
+          const title = slot === "target" ? tr("Target image", "目標圖片")
+            : head ? tr("Source head", "來源頭像") : tr("Source face", "來源臉孔");
+          const description = slot === "target" ? tr("The photo to edit", "要修改的照片")
+            : head ? tr("The head to insert", "要換上的頭部") : tr("The face to insert", "要換上的臉");
+          return (
+            <div className="swap-slot" key={slot}>
+              <strong>{title}</strong>
+              <small>{description}</small>
+              <button className="swap-slot-upload" type="button" disabled={loading}
+                aria-label={`${image ? tr("Replace", "更換") : tr("Add", "加入")} ${title}`}
+                onClick={() => { chosenSlot.current = slot; input.current?.click(); }}
+                onDragOver={event => event.preventDefault()}
+                onDrop={event => {
+                  event.preventDefault();
+                  if (event.dataTransfer.files.length === 1) void add(slot, event.dataTransfer.files[0]);
+                }}>
+                {image ? <img src={image.previewURL} alt="" /> : tr("Add image", "加入圖片")}
+              </button>
+              {image && <button className="plain-button" disabled={loading} onClick={() => void draft.setSwapImage(slot, null)}>
+                {tr("Remove", "移除")} {title}
+              </button>}
+            </div>
+          );
+        })}
+      </div>
+      {error && <p role="alert">{tr("This image couldn’t be opened.", "無法開啟這張圖片。")}</p>}
+    </div>
+  );
+}
 
 function ModelPicker({ catalogRevision }: { catalogRevision: number }) {
   const draft = useDraft();
@@ -470,6 +533,10 @@ function GenerateBar() {
       "Prepare each local reference as an AppleToken asset, or attach an existing asset.",
       "請把每張本機參考圖準備成 AppleToken 素材，或附加既有素材。"
     );
+  } else if (portraitSwapKind(spec.endpoint)) {
+    if (!swapImage(draft.refImages, "target") || !swapImage(draft.refImages, "source")) {
+      blockedReason = tr("Add a target image and a source image.", "請加入目標圖片與來源圖片。");
+    }
   } else if (draft.prompt.trim().length === 0) {
     blockedReason = tr("Describe what you want to generate.", "先描述你想生成的內容。");
   } else if (draft.endImage !== null && draft.refImages.length === 0) {
@@ -670,6 +737,8 @@ function GenerateBar() {
 type DraftSnapshot = ReturnType<typeof useDraft.getState>;
 
 function composedPrompt(state: DraftSnapshot): string {
+  const swap = portraitSwapKind(draftSpec(state).endpoint);
+  if (swap) return `Replace the ${swap} in the first image with the ${swap} from the second image.`;
   let prompt = state.prompt.trim();
   const hasReferences =
     state.refImages.length > 0 || state.appleTokenAssets.length > 0;

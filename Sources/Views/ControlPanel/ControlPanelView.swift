@@ -18,11 +18,12 @@ struct ControlPanelView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     modelPicker
 
-                    if draft.maxRefImages > 0 {
-                        ReferenceImageDropZone(draft: draft)
+                    if draft.isPortraitSwap {
+                        PortraitSwapInputs(draft: draft).id(draft.spec.endpoint)
+                    } else {
+                        if draft.maxRefImages > 0 { ReferenceImageDropZone(draft: draft) }
+                        promptEditor
                     }
-
-                    promptEditor
 
                     ParameterChipsView(draft: draft)
                 }
@@ -336,6 +337,12 @@ struct GenerateBar: View {
         } else if !generator.mockMode && !generator.hasAPIKey {
             return tr("Add your FAL key in Settings (⌘,)", "請在設定（⌘,）加入你的 FAL 金鑰")
         }
+        if draft.isPortraitSwap {
+            guard draft.swapImage(in: .target) != nil, draft.swapImage(in: .source) != nil else {
+                return tr("Add a target image and a source image.", "請加入目標圖片與來源圖片。")
+            }
+            return nil
+        }
         if draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return tr("Describe what you want to generate.", "先描述你想生成的內容。")
         }
@@ -384,7 +391,7 @@ struct GenerateBar: View {
                 }
                 Spacer()
                 Button {
-                    var prompt = draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+                    var prompt = draft.isPortraitSwap ? draft.swapPrompt : draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
                     if draft.hasAnnotatedRefs {
                         // The reference image carries Gemini-style red markup;
                         // tell the model to obey it and keep it out of the result.

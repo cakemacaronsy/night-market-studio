@@ -6,6 +6,7 @@ struct RefImage: Identifiable {
     let id = UUID()
     let encoded: ImageEncoding.EncodedImage
     let preview: NSImage
+    var swapSlot: SwapImageSlot? = nil
     var annotated = false   // true after Mark up (red edit markings baked in)
 }
 
@@ -150,7 +151,49 @@ final class GenerationDraft {
         return false
     }
 
+    var swapsHead: Bool { spec.endpoint == "mdl_edec8tnk2e" }
+    var isPortraitSwap: Bool { swapsHead || spec.endpoint == "mdl_ybzhs8drt6" }
+
+    var swapPrompt: String {
+        swapsHead ? "Replace the head in the first image with the head from the second image."
+                  : "Replace the face in the first image with the face from the second image."
+    }
+
+    func swapImage(in slot: SwapImageSlot) -> RefImage? {
+        if let image = refImages.first(where: { $0.swapSlot == slot }) { return image }
+        let index = slot == .target ? 0 : 1
+        guard refImages.indices.contains(index), refImages[index].swapSlot == nil else { return nil }
+        return refImages[index]
+    }
+
+    @discardableResult
+    func setSwapImage(_ slot: SwapImageSlot, url: URL?) -> Bool {
+        guard isPortraitSwap else { return false }
+        var target = swapImage(in: .target)
+        var source = swapImage(in: .source)
+        var replacement: RefImage?
+        if let url {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            guard let encoded = try? ImageEncoding.encodeForUpload(fileURL: url),
+                  let preview = NSImage(data: encoded.data) else { return false }
+            replacement = RefImage(encoded: encoded, preview: preview, swapSlot: slot)
+        }
+        if slot == .target { target = replacement } else { source = replacement }
+        target?.swapSlot = .target
+        source?.swapSlot = .source
+        refImages = [target, source].compactMap { $0 }
+        return true
+    }
+
     func addRefImages(urls: [URL]) {
+        if isPortraitSwap {
+            for url in urls {
+                guard let slot = SwapImageSlot.allCases.first(where: { swapImage(in: $0) == nil }) else { break }
+                setSwapImage(slot, url: url)
+            }
+            return
+        }
         for url in urls {
             guard refImages.count < maxRefImages else { break }
             guard let encoded = try? ImageEncoding.encodeForUpload(fileURL: url),
@@ -253,4 +296,10 @@ final class GenerationDraft {
             setEndImage(url: endURL)
         }
     }
+}
+
+// Keep target first and source second in AppleToken requests and saved generations.
+enum SwapImageSlot: String, CaseIterable, Identifiable {
+    case target, source
+    var id: Self { self }
 }
