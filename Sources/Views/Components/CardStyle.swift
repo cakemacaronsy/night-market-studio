@@ -2,7 +2,8 @@
 import SwiftUI
 
 enum StudioTheme: String, CaseIterable, Identifiable {
-    case riceCake, mangoIce, bubbleTea, friedStinkyTofu, herbRiceCake, threeColorBeans, eggplant
+    case riceCake, sweetPotatoBalls = "eggplant" // Keep the saved selection from earlier releases.
+    case mangoIce, friedStinkyTofu, bubbleTea, herbRiceCake, threeColorBeans
 
     static let preferenceKey = "studio.appearance.theme"
     static let toppingsKey = "studio.appearance.toppings"
@@ -18,7 +19,7 @@ enum StudioTheme: String, CaseIterable, Identifiable {
         case .friedStinkyTofu: return "炸臭豆腐"
         case .herbRiceCake: return "草子粿"
         case .threeColorBeans: return "三色豆"
-        case .eggplant: return "茄子"
+        case .sweetPotatoBalls: return "地瓜球"
         }
     }
 
@@ -34,8 +35,8 @@ enum StudioTheme: String, CaseIterable, Identifiable {
         case .bubbleTea:
             return hasTopping ? tr("Milk tea and brown sugar", "奶茶色與黑糖棕")
                               : tr("Light milk tea and soft tea brown", "淺奶茶色與柔和茶棕")
-        case .eggplant:
-            return hasTopping ? tr("Garlic eggplant with chili pepper", "蒜香辣椒茄子") : tr("Garlic eggplant", "蒜香茄子")
+        case .sweetPotatoBalls:
+            return tr("Toasted brown and amber", "焦糖棕與金黃")
         case .threeColorBeans: return tr("Pea green, sweet corn and carrot", "青豆綠、玉米黃與紅蘿蔔橘")
         case .herbRiceCake:
             return hasTopping ? tr("Herb green and toasted radish", "草葉綠與菜舖金棕") : tr("Herb green and red bean", "草葉綠與紅豆色")
@@ -53,14 +54,12 @@ enum StudioTheme: String, CaseIterable, Identifiable {
         case .friedStinkyTofu: return 1 << 3
         case .herbRiceCake: return 1 << 4
         case .threeColorBeans: return 0
-        case .eggplant: return 1 << 5
+        case .sweetPotatoBalls: return 0
         }
     }
 
     func toppingEnabled(in toppings: Int) -> Bool {
-        // The new eggplant theme starts spicy even for existing preference masks.
-        let bitIsSet = toppings & toppingMask != 0
-        return self == .eggplant ? !bitIsSet : bitIsSet
+        toppings & toppingMask != 0
     }
 
     var toppingTitle: String? {
@@ -68,8 +67,7 @@ enum StudioTheme: String, CaseIterable, Identifiable {
         case .riceCake: return tr("Add cilantro · 香菜", "加香菜")
         case .mangoIce: return tr("Add snow ice · 雪花", "加雪花")
         case .bubbleTea: return tr("Add pearls · 珍珠", "加珍珠")
-        case .herbRiceCake, .threeColorBeans: return nil
-        case .eggplant: return tr("Chili pepper · 加辣", "加辣椒")
+        case .herbRiceCake, .threeColorBeans, .sweetPotatoBalls: return nil
         case .friedStinkyTofu: return tr("Make it spicy · 加辣", "加辣")
         }
     }
@@ -86,8 +84,8 @@ enum StudioTheme: String, CaseIterable, Identifiable {
         case .bubbleTea:
             colors = hasTopping ? (0xEEE0D3, 0xFAF2E8, 0x31221D, 0x79452F)
                                 : (0xF3E8DD, 0xFBF2E7, 0x35261F, 0x855840)
-        case .eggplant:
-            colors = (0x30203E, 0x483151, 0xFFF4DA, hasTopping ? 0xFF856E : 0xE8D59C)
+        case .sweetPotatoBalls:
+            colors = (0x211710, 0x37281D, 0xFFF3DC, 0xFFBE5B)
         case .threeColorBeans:
             colors = (0xC4DEA0, 0xFFF0A9, 0x24351F, 0x973D0D)
         case .herbRiceCake:
@@ -97,7 +95,7 @@ enum StudioTheme: String, CaseIterable, Identifiable {
         }
         return StudioPalette(background: color(colors.background), surface: color(colors.surface),
                              ink: color(colors.ink), accent: color(colors.accent),
-                             scheme: self == .riceCake || self == .eggplant ? .dark : .light)
+                             scheme: self == .riceCake || self == .sweetPotatoBalls ? .dark : .light)
     }
 
     private func color(_ hex: UInt32) -> Color {

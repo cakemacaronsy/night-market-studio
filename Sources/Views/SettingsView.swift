@@ -26,36 +26,35 @@ private struct AppearanceSettingsView: View {
                 .foregroundStyle(palette.ink)
                 .accessibilityAddTraits(.isHeader)
 
-            ForEach(StudioTheme.allCases) { candidate in
-                Button {
-                    theme = candidate
-                } label: {
-                    themeRow(candidate)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(candidate.title)
-                .accessibilityHint(candidate.subtitle(toppings: toppings))
-                .accessibilityAddTraits(theme == candidate ? .isSelected : [])
-                if theme == candidate && candidate == .herbRiceCake {
-                    Picker(tr("Filling", "內餡"), selection: toppingBinding(for: candidate)) {
-                        Text("紅豆").tag(false)
-                        Text("菜舖").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 300)
-                    .padding(.horizontal, 12)
-                } else if theme == candidate, let title = candidate.toppingTitle {
-                    Toggle(title, isOn: toppingBinding(for: candidate))
-                        .toggleStyle(.switch)
-                        .font(.callout)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 2)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                ForEach(StudioTheme.allCases) { candidate in
+                    Button { theme = candidate } label: { themeRow(candidate) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(candidate.title)
+                        .accessibilityHint(candidate.subtitle(toppings: toppings))
+                        .accessibilityAddTraits(theme == candidate ? .isSelected : [])
                 }
             }
+
+            if theme == .herbRiceCake {
+                Picker(tr("Filling", "內餡"), selection: toppingBinding(for: theme)) {
+                    Text("紅豆").tag(false)
+                    Text("菜舖").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .card(padding: 10)
+            } else if let title = theme.toppingTitle {
+                Toggle(title, isOn: toppingBinding(for: theme))
+                    .toggleStyle(.switch)
+                    .font(.callout)
+                    .foregroundStyle(palette.ink)
+                    .card(padding: 10)
+            }
         }
-        .padding(22)
+        .padding(20)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(palette.background)
+        .studioAppearance(palette)
     }
 
     private func toppingBinding(for candidate: StudioTheme) -> Binding<Bool> {
@@ -66,28 +65,29 @@ private struct AppearanceSettingsView: View {
 
     private func themeRow(_ candidate: StudioTheme) -> some View {
         let palette = candidate.palette(toppings: toppings)
-        return HStack(spacing: 12) {
-            HStack(spacing: 3) {
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(candidate.title)
+                    .font(.system(.headline, design: .rounded))
+                Spacer()
+                Image(systemName: theme == candidate ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(palette.accent)
+                    .accessibilityHidden(true)
+            }
+            Text(candidate.subtitle(toppings: toppings))
+                .font(.callout)
+                .lineLimit(2, reservesSpace: true)
+            HStack(spacing: 4) {
                 swatch(palette.background, outline: palette.ink)
                 swatch(palette.surface, outline: palette.ink)
                 swatch(palette.ink, outline: palette.ink)
                 swatch(palette.accent, outline: palette.ink)
             }
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(candidate.title)
-                    .font(.system(.headline, design: .rounded))
-                Text(candidate.subtitle(toppings: toppings))
-                    .font(.callout)
-            }
-            .foregroundStyle(palette.ink)
-            Spacer()
-            Image(systemName: theme == candidate ? "checkmark.circle.fill" : "circle")
-                .font(.title3)
-                .foregroundStyle(palette.accent)
-                .accessibilityHidden(true)
         }
-        .padding(12)
+        .foregroundStyle(palette.ink)
+        .padding(9)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.surface, in: RoundedRectangle(cornerRadius: 14))
         .overlay {
             RoundedRectangle(cornerRadius: 14)
@@ -101,7 +101,7 @@ private struct AppearanceSettingsView: View {
         RoundedRectangle(cornerRadius: 4)
             .fill(color)
             .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(outline.opacity(0.25)) }
-            .frame(width: 13, height: 26)
+            .frame(width: 18, height: 10)
     }
 }
 
