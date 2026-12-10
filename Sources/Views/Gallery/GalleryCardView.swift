@@ -14,6 +14,7 @@ struct GalleryCardView: View {
     @Environment(GenerationDraft.self) private var draft
     @State private var isHovering = false
     @State private var thumbnail: NSImage?
+    @State private var mosaic: NSImage?
     @State private var previewChecked = false
     @State private var saveToast: (text: String, ok: Bool)?   // 2 s feedback after Save to Downloads
 
@@ -58,7 +59,14 @@ struct GalleryCardView: View {
                 Rectangle()
                     .fill(Color(nsColor: .quaternarySystemFill))
                     .overlay {
-                        if let thumbnail {
+                        if item.isHidden == true {
+                            if let mosaic {
+                                Image(nsImage: mosaic)
+                                    .resizable()
+                                    .interpolation(.none)
+                                    .scaledToFill()
+                            }
+                        } else if let thumbnail {
                             Image(nsImage: thumbnail)
                                 .resizable()
                                 .aspectRatio(contentMode: .fill)
@@ -69,19 +77,27 @@ struct GalleryCardView: View {
                         }
                     }
                     .clipped()
+                    .overlay {
+                        if item.isHidden == true {
+                            Color.black.opacity(0.55)
+                            Label(tr("Protected preview", "已遮蔽預覽"), systemImage: "eye.slash")
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(.white)
+                        }
+                    }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(item.kind == .image ? tr("Open image", "開啟圖片") : tr("Open video", "開啟影片"))
             .accessibilityValue(item.createdAt.formatted(date: .abbreviated, time: .shortened))
 
-            if item.kind == .video {
+            if item.kind == .video && item.isHidden != true {
                 videoBadge
                     .frame(maxWidth: .infinity, maxHeight: .infinity,
                            alignment: .bottomLeading)
             }
 
-            if isHovering {
+            if isHovering && item.isHidden != true {
                 HStack(spacing: 6) {
                     if item.kind == .image, let url = library.mediaFileURL(for: item) {
                         overlayButton("video.circle.fill",
@@ -118,7 +134,7 @@ struct GalleryCardView: View {
                     .allowsHitTesting(false)
             }
         }
-        .task(id: item.thumbnailFileName ?? item.fileName) {
+        .task(id: [item.thumbnailFileName, item.fileName, String(item.isHidden == true)]) {
             loadThumbnail()
         }
     }
@@ -166,11 +182,25 @@ struct GalleryCardView: View {
     private func loadThumbnail() {
         defer { previewChecked = true }
         thumbnail = nil
-        if let url = library.thumbnailFileURL(for: item), let image = NSImage(contentsOf: url) {
-            thumbnail = image
-        } else if item.kind == .image,
-                  let url = library.mediaFileURL(for: item),
-                  let image = NSImage(contentsOf: url) {
+        mosaic = nil
+        let previewURL = library.thumbnailFileURL(for: item)
+        let image = previewURL.flatMap { NSImage(contentsOf: $0) }
+            ?? (item.kind == .image ? library.mediaFileURL(for: item).flatMap { NSImage(contentsOf: $0) } : nil)
+        guard let image else { return }
+        if item.isHidden == true {
+            guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 8, pixelsHigh: 6,
+                                                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                  let context = NSGraphicsContext(bitmapImageRep: bitmap) else { return }
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = context
+            context.imageInterpolation = .high
+            image.draw(in: NSRect(x: 0, y: 0, width: 8, height: 6), from: .zero, operation: .copy, fraction: 1)
+            NSGraphicsContext.restoreGraphicsState()
+            let masked = NSImage(size: NSSize(width: 8, height: 6))
+            masked.addRepresentation(bitmap)
+            mosaic = masked
+        } else {
             thumbnail = image
         }
     }

@@ -11,16 +11,32 @@ struct ItemDetailSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var savedToDownloads = false
 
+    @State private var revealed = false
+
+    private var protected: Bool { item.isHidden == true && !revealed }
+
     var body: some View {
         HStack(spacing: 0) {
-            mediaPane
+            Group {
+                if protected {
+                    VStack(spacing: 16) {
+                        Label(tr("Protected media", "已遮蔽的作品"), systemImage: "eye.slash")
+                        Button(tr("Reveal", "顯示原始內容")) { revealed = true }
+                            .buttonStyle(StudioProminentButtonStyle())
+                        Button(tr("Close", "關閉")) { dismiss() }
+                    }
+                    .foregroundStyle(.white)
+                } else {
+                    mediaPane
+                }
+            }
                 .frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
                 .background(.black.opacity(0.85))
 
-            Divider()
-
-            metadataPane
-                .frame(width: 280)
+            if !protected {
+                Divider()
+                metadataPane.frame(width: 280)
+            }
         }
         .frame(minWidth: 780, idealWidth: 900, minHeight: 520, idealHeight: 600)
 
